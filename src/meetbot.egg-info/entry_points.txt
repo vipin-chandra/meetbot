@@ -1,0 +1,2 @@
+[console_scripts]
+meetbot = meetbot.cli:main

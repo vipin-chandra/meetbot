@@ -1,0 +1,23 @@
+bot:
+  display_name: "MeetBot Notetaker"
+  # Mute mic / disable camera when joining via web client
+  mute_on_join: true
+  video_off_on_join: true
+
+transcription:
+  # Poll interval for live Zoom captions (seconds)
+  caption_poll_interval: 1.0
+  # Minimum chars before treating a caption line as new
+  caption_min_delta: 3
+
+analysis:
+  model: "gpt-4o-mini"
+  temperature: 0.2
+
+outputs:
+  formats:
+    - markdown
+    - json
+  create_ics_reminders: true
+  create_email_drafts: true
+  suggest_follow_up_meetings: true

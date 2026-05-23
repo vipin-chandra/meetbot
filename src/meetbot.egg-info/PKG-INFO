@@ -1,0 +1,145 @@
+Metadata-Version: 2.4
+Name: meetbot
+Version: 0.1.0
+Summary: AI Zoom meeting bot — summaries, actions, emails, reminders
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: openai>=1.40.0
+Requires-Dist: pydantic>=2.7.0
+Requires-Dist: pydantic-settings>=2.3.0
+Requires-Dist: python-dotenv>=1.0.1
+Requires-Dist: pyyaml>=6.0.1
+Requires-Dist: rich>=13.7.0
+Requires-Dist: typer>=0.12.0
+Requires-Dist: playwright>=1.45.0
+Requires-Dist: faster-whisper>=1.0.3
+Requires-Dist: sounddevice>=0.4.7
+Requires-Dist: numpy>=1.26.0
+Requires-Dist: scipy>=1.13.0
+Provides-Extra: google
+Requires-Dist: google-api-python-client>=2.137.0; extra == "google"
+Requires-Dist: google-auth-httplib2>=0.2.0; extra == "google"
+Requires-Dist: google-auth-oauthlib>=1.2.0; extra == "google"
+
+# MeetBot
+
+AI meeting assistant that joins your **Zoom** meetings, captures what is discussed (with speaker attribution when live captions are enabled), and produces:
+
+- Meeting summary (executive + detailed)
+- **Who said what** (speaker highlights)
+- **Action items** with owners and due dates
+- **Email drafts** (recap, follow-ups)
+- **Reminders** (`.ics` calendar files)
+- **Follow-up meeting** suggestions with agendas
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Zoom URL] --> B[Playwright joins web client]
+    B --> C[Live captions / transcript]
+    C --> D[OpenAI analysis]
+    D --> E[summary.md + emails + reminders + ICS]
+```
+
+1. **Join** — Opens Zoom in Chromium, joins as a muted participant named e.g. `MeetBot Notetaker`.
+2. **Capture** — Polls live transcription / closed captions (host must enable **Live Transcription** in Zoom).
+3. **Analyze** — Sends the transcript to OpenAI with a structured prompt.
+4. **Deliver** — Writes artifacts under `output/<timestamp>/`.
+
+## Prerequisites
+
+- **Python 3.10+**
+- **OpenAI API key** (for summaries, actions, emails)
+- **Zoom**: Host should allow guests and enable **Live Transcription** (Account Settings → Meeting → Automated captions / Live transcription)
+
+## Quick start (Windows)
+
+```powershell
+cd C:\Users\VipinChandra\Documents\meetbot
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[google]"
+playwright install chromium
+copy .env.example .env
+# Edit .env and set OPENAI_API_KEY=sk-...
+```
+
+### Join a live Zoom meeting
+
+```powershell
+meetbot join "https://zoom.us/j/1234567890?pwd=YOUR_PASSWORD" --title "Sprint Planning"
+```
+
+- Press **Ctrl+C** when the meeting ends to analyze and generate outputs.
+- Optional: `--duration 3600` to auto-leave after 1 hour.
+
+### Process a recording instead
+
+If captions are unavailable, record the meeting (Zoom local record or OBS) and run:
+
+```powershell
+meetbot process-audio "C:\path\to\recording.wav" --title "Client Call"
+```
+
+> Note: Offline Whisper transcription does not separate speakers by default. Use live Zoom captions for best **who said what** accuracy.
+
+### Analyze an existing transcript
+
+```powershell
+meetbot analyze output\20250523_143022\transcript.json
+```
+
+## Output layout
+
+```
+output/
+  20250523_143022/
+    transcript.json      # Raw capture
+    summary.md           # Full report
+    analysis.json        # Structured data
+    action_items.md
+    follow_up_meetings.md
+    email_drafts/        # Ready-to-send text files
+    reminders/           # .ics files for Outlook/Google Calendar
+```
+
+## Optional: Gmail drafts & Google Calendar
+
+1. Create a Google Cloud project, enable **Gmail API** and **Calendar API**.
+2. Download OAuth client JSON to `credentials/google_oauth.json`.
+3. In `.env`:
+
+```env
+ENABLE_GMAIL_DRAFTS=true
+ENABLE_GOOGLE_CALENDAR=true
+GOOGLE_CREDENTIALS_FILE=credentials/google_oauth.json
+```
+
+On first run, a browser opens for OAuth; drafts and tentative follow-up events are created automatically.
+
+## Configuration
+
+| File | Purpose |
+|------|---------|
+| `.env` | API keys, bot name, Google flags |
+| `config.yaml` | Poll interval, model, output options |
+
+## Important notes
+
+- **Compliance**: Inform participants that an AI notetaker is present. Follow your company recording policies.
+- **Zoom UI changes**: Caption selectors may need updates if Zoom changes their web client.
+- **Production scale**: For enterprise use, consider [Zoom RTMS](https://developers.zoom.us/docs/rtms/) (official real-time streams + transcripts via webhook) instead of browser automation.
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `meetbot join <url>` | Join Zoom and capture live |
+| `meetbot process-audio <file>` | Transcribe recording + analyze |
+| `meetbot process-transcript <file>` | Analyze plain-text transcript |
+| `meetbot analyze <transcript.json>` | Re-run AI on saved transcript |
+
+## License
+
+MIT — use responsibly.
